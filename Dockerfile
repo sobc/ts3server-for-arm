@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y \
     git \
     python3
 
-ARG BOX64_VERSION=0.3.8
+ARG BOX64_VERSION=0.4.0
 
 RUN cd /tmp && \ 
     git clone --depth=1 --branch v${BOX64_VERSION} https://github.com/ptitSeb/box64.git; \
