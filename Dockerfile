@@ -6,6 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Add amd64 architecture and install all dependencies in a single layer
 RUN dpkg --add-architecture amd64 && \
     apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     cmake \
     build-essential \
