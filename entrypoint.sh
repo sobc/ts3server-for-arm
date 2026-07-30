@@ -48,6 +48,13 @@ if [ "$1" = 'ts3server' ]; then
     file_env 'TS3SERVER_DB_PASSWORD'
     file_env 'TS3SERVER_DB_NAME'
 
+    DB_PLUGIN=${TS3SERVER_DB_PLUGIN:-ts3db_sqlite3}
+    if [ "${DB_PLUGIN}" = "ts3db_sqlite3" ]; then
+        DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-}
+    else
+        DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-/var/run/ts3server/ts3db.ini}
+    fi
+
     cat << EOF | sed 's/^[ \t]*//;s/[ \t]*$//;/^$/d' > /var/run/ts3server/ts3server.ini
         licensepath=${TS3SERVER_LICENSEPATH}
         query_protocols=${TS3SERVER_QUERY_PROTOCOLS:-raw}
@@ -55,8 +62,8 @@ if [ "$1" = 'ts3server' ]; then
         query_ssh_rsa_host_key=${TS3SERVER_QUERY_SSH_RSA_HOST_KEY:-ssh_host_rsa_key}
         query_ip_allowlist=${TS3SERVER_IP_ALLOWLIST:-query_ip_allowlist.txt}
         query_ip_blocklist=${TS3SERVER_IP_BLOCKLIST:-query_ip_blocklist.txt}
-        dbplugin=${TS3SERVER_DB_PLUGIN:-ts3db_sqlite3}
-        dbpluginparameter=${TS3SERVER_DB_PLUGINPARAMETER:-/var/run/ts3server/ts3db.ini}
+        dbplugin=${DB_PLUGIN}
+        dbpluginparameter=${DB_PARAMETER}
         dbsqlpath=${TS3SERVER_DB_SQLPATH:-/opt/ts3server/sql/}
         dbsqlcreatepath=${TS3SERVER_DB_SQLCREATEPATH:-create_sqlite}
         dbconnections=${TS3SERVER_DB_CONNECTIONS:-10}
