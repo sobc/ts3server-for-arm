@@ -51,8 +51,16 @@ if [ "$1" = 'ts3server' ]; then
     DB_PLUGIN=${TS3SERVER_DB_PLUGIN:-ts3db_sqlite3}
     if [ "${DB_PLUGIN}" = "ts3db_sqlite3" ]; then
         DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-}
-    else
+        DB_SQLCREATEPATH=${TS3SERVER_DB_SQLCREATEPATH:-create_sqlite}
+    elif [ "${DB_PLUGIN}" = "ts3db_mariadb" ]; then
         DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-/var/run/ts3server/ts3db.ini}
+        DB_SQLCREATEPATH=${TS3SERVER_DB_SQLCREATEPATH:-create_mariadb}
+    elif [ "${DB_PLUGIN}" = "ts3db_postgresql" ]; then
+        DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-/var/run/ts3server/ts3db.ini}
+        DB_SQLCREATEPATH=${TS3SERVER_DB_SQLCREATEPATH:-create_postgresql}
+    else
+        DB_PARAMETER=${TS3SERVER_DB_PLUGINPARAMETER:-}
+        DB_SQLCREATEPATH=${TS3SERVER_DB_SQLCREATEPATH:-create_sqlite}
     fi
 
     cat << EOF | sed 's/^[ \t]*//;s/[ \t]*$//;/^$/d' > /var/run/ts3server/ts3server.ini
@@ -65,7 +73,7 @@ if [ "$1" = 'ts3server' ]; then
         dbplugin=${DB_PLUGIN}
         dbpluginparameter=${DB_PARAMETER}
         dbsqlpath=${TS3SERVER_DB_SQLPATH:-/opt/ts3server/sql/}
-        dbsqlcreatepath=${TS3SERVER_DB_SQLCREATEPATH:-create_sqlite}
+        dbsqlcreatepath=${DB_SQLCREATEPATH}
         dbconnections=${TS3SERVER_DB_CONNECTIONS:-10}
         dbclientkeepdays=${TS3SERVER_DB_CLIENTKEEPDAYS:-30}
         logpath=${TS3SERVER_LOG_PATH:-/var/ts3server/logs}
