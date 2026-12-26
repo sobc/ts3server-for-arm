@@ -76,7 +76,7 @@ RUN set -eux; \
     useradd -u 9987 -d /var/ts3server -g ts3server ts3server; \
     install -d -o ts3server -g ts3server -m 775 /var/ts3server /var/run/ts3server /opt/ts3server
 
-ARG TEAMSPEAK_VERSION=3.13.7
+ARG TEAMSPEAK_VERSION=3.13.9
 ARG TEAMSPEAK_URL=https://files.teamspeak-services.com/releases/server/${TEAMSPEAK_VERSION}/teamspeak3-server_linux_amd64-${TEAMSPEAK_VERSION}.tar.bz2
 
 # Download and extract TeamSpeak
