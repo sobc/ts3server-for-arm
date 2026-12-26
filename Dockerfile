@@ -1,5 +1,5 @@
 # --- Stage 1: Build & Prep ---
-FROM debian:bookworm AS ts3server-prep
+FROM debian:trixie AS ts3server-prep
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -40,7 +40,7 @@ RUN mkdir -p /tmp/x64-libs && \
     cp -d /usr/lib/x86_64-linux-gnu/libcrypto.so* /tmp/x64-libs/
 
 # --- Stage 2: Final Image ---
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 # Prepare the target directory for x86_64 libraries
 RUN mkdir -p /usr/lib/x86_64-linux-gnu
