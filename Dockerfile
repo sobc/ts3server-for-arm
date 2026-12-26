@@ -1,7 +1,7 @@
 # --- Stage 1: Build & Prep ---
 FROM debian:bookworm AS ts3server-prep
 
-ENV DEBIAN_FRONTEND=noninteractive
+ARG DEBIAN_FRONTEND=noninteractive
 
 # Add amd64 architecture and install all dependencies in a single layer
 RUN dpkg --add-architecture amd64 && \
@@ -20,13 +20,14 @@ RUN dpkg --add-architecture amd64 && \
 ARG BOX64_VERSION=0.4.2
 
 # Clone, build and package box64
-RUN cd /tmp && \ 
+    RUN set -eux; \
+    cd /tmp && \
     git clone --depth=1 --branch v${BOX64_VERSION} https://github.com/ptitSeb/box64.git && \
     cd box64 && \
     echo "" > postinst && \
     mkdir build && \
     cd build && \
-    cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release; \
+    cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release && \
     make -j$(nproc) && \
     cpack && \
     mv box64-*.deb /tmp/box64.deb
@@ -51,7 +52,7 @@ COPY --from=ts3server-prep /tmp/x64-libs/ /usr/lib/x86_64-linux-gnu/
 # Create symlink
 RUN ln -s /usr/lib/x86_64-linux-gnu/libmariadb.so.3 /usr/lib/x86_64-linux-gnu/libmariadb.so.2
 
-ENV DEBIAN_FRONTEND=noninteractive
+ARG DEBIAN_FRONTEND=noninteractive
 
 # Install system packages and clean APT cache
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -101,7 +102,7 @@ WORKDIR /var/ts3server/
 
 EXPOSE 9987/udp 10011 30033 
 
-COPY entrypoint.sh /opt/ts3server
+COPY --chown=ts3server:ts3server --chmod=755 entrypoint.sh /opt/ts3server/entrypoint.sh
 
 ENTRYPOINT [ "entrypoint.sh" ]
 CMD [ "ts3server" ]
