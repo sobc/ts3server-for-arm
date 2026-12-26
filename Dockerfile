@@ -54,10 +54,13 @@ RUN set -eux; \
 # --- Stage 2: Final Image ---
 FROM debian:trixie-slim
 
-# Copy only required x86_64 libraries (including libmariadb.so.2 symlink)
-COPY --from=ts3server-prep /tmp/x64-libs/ /usr/lib/x86_64-linux-gnu/
-
 ARG DEBIAN_FRONTEND=noninteractive
+
+# Create TS3 user and directories (independent of build artifacts for better caching)
+RUN set -eux; \
+    groupadd -g 9987 ts3server; \
+    useradd -u 9987 -d /var/ts3server -g ts3server ts3server; \
+    install -d -o ts3server -g ts3server -m 775 /var/ts3server /var/run/ts3server /opt/ts3server
 
 # Install system packages and box64 (via bind mount so the .deb is never stored in a layer)
 RUN --mount=type=bind,from=ts3server-prep,source=/tmp/box64.deb,target=/tmp/box64.deb \
@@ -71,21 +74,19 @@ RUN --mount=type=bind,from=ts3server-prep,source=/tmp/box64.deb,target=/tmp/box6
 # Generate locales
 RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && \
     locale-gen
-ENV LANG=en_US.UTF-8  
-ENV LANGUAGE=en_US:en  
-ENV LC_ALL=en_US.UTF-8  
 
-# Create TS3 user and directories
-RUN set -eux; \
-    groupadd -g 9987 ts3server; \
-    useradd -u 9987 -d /var/ts3server -g ts3server ts3server; \
-    install -d -o ts3server -g ts3server -m 775 /var/ts3server /var/run/ts3server /opt/ts3server
+ENV LANG=en_US.UTF-8 \
+    LANGUAGE=en_US:en \
+    LC_ALL=en_US.UTF-8
+
+# Copy only required x86_64 libraries (including libmariadb.so.2 symlink)
+COPY --from=ts3server-prep /tmp/x64-libs/ /usr/lib/x86_64-linux-gnu/
 
 # Copy extracted TeamSpeak server from build stage
 COPY --from=ts3server-prep --chown=ts3server:ts3server /tmp/ts3server/ /opt/ts3server/
 
-ENV PATH="${PATH}:/opt/ts3server"
-ENV BOX64_EMULATED_LIBS=libmariadb.so.2:libcrypto.so.3:libzstd.so.1:libssl.so.3
+ENV PATH="${PATH}:/opt/ts3server" \
+    BOX64_EMULATED_LIBS=libmariadb.so.2:libcrypto.so.3:libzstd.so.1:libssl.so.3
 
 USER ts3server:ts3server
 
