@@ -17,10 +17,10 @@ RUN dpkg --add-architecture amd64 && \
     libzstd-dev:amd64 \
     && rm -rf /var/lib/apt/lists/*
 
-ARG BOX64_VERSION=0.4.2
+ARG BOX64_VERSION=0.4.4
 
 # Clone, build and package box64
-    RUN set -eux; \
+RUN set -eux; \
     cd /tmp && \
     git clone --depth=1 --branch v${BOX64_VERSION} https://github.com/ptitSeb/box64.git && \
     cd box64 && \
