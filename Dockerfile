@@ -15,6 +15,7 @@ RUN dpkg --add-architecture amd64 && \
     libmariadb-dev:amd64 \
     libssl-dev:amd64 \
     libzstd-dev:amd64 \
+    lbzip2 \
     ninja-build \
     && rm -rf /var/lib/apt/lists/*
 
@@ -31,35 +32,40 @@ RUN set -eux; \
     cmake --build build --target package -- -j$(nproc) && \
     mv build/box64-*.deb /tmp/box64.deb
 
-# Gather required x86_64 libraries into a single directory (preserving symlinks)
-RUN mkdir -p /tmp/x64-libs && \
-    cp -d /usr/lib/x86_64-linux-gnu/libmariadb.so* /tmp/x64-libs/ && \
-    cp -d /usr/lib/x86_64-linux-gnu/libssl.so* /tmp/x64-libs/ && \
-    cp -d /usr/lib/x86_64-linux-gnu/libzstd.so* /tmp/x64-libs/ && \
-    cp -d /usr/lib/x86_64-linux-gnu/libcrypto.so* /tmp/x64-libs/
+# Gather required x86_64 runtime libraries (and create legacy symlink)
+RUN set -eux; \
+    mkdir -p /tmp/x64-libs; \
+    cp -L /usr/lib/x86_64-linux-gnu/libmariadb.so.3 /tmp/x64-libs/libmariadb.so.3; \
+    ln -s libmariadb.so.3 /tmp/x64-libs/libmariadb.so.2; \
+    cp -L /usr/lib/x86_64-linux-gnu/libssl.so.3 /tmp/x64-libs/libssl.so.3; \
+    cp -L /usr/lib/x86_64-linux-gnu/libzstd.so.1 /tmp/x64-libs/libzstd.so.1; \
+    cp -L /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /tmp/x64-libs/libcrypto.so.3
+
+ARG TEAMSPEAK_VERSION=3.13.9
+ARG TEAMSPEAK_URL=https://files.teamspeak-services.com/releases/server/${TEAMSPEAK_VERSION}/teamspeak3-server_linux_amd64-${TEAMSPEAK_VERSION}.tar.bz2
+
+# Download and extract TeamSpeak
+RUN set -eux; \
+    mkdir -p /tmp/ts3server; \
+    curl -fsSL "${TEAMSPEAK_URL}" -o /tmp/server.tar.bz2; \
+    tar -xf /tmp/server.tar.bz2 --strip-components=1 -C /tmp/ts3server; \
+    rm /tmp/server.tar.bz2
 
 # --- Stage 2: Final Image ---
 FROM debian:trixie-slim
 
-# Prepare the target directory for x86_64 libraries
-RUN mkdir -p /usr/lib/x86_64-linux-gnu
-
-# Copy all libraries and box64 in only two layers
-COPY --from=ts3server-prep /tmp/box64.deb /tmp/box64.deb
+# Copy only required x86_64 libraries (including libmariadb.so.2 symlink)
 COPY --from=ts3server-prep /tmp/x64-libs/ /usr/lib/x86_64-linux-gnu/
-
-# Create symlink
-RUN ln -s /usr/lib/x86_64-linux-gnu/libmariadb.so.3 /usr/lib/x86_64-linux-gnu/libmariadb.so.2
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Install system packages and clean APT cache
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install system packages and box64 (via bind mount so the .deb is never stored in a layer)
+RUN --mount=type=bind,from=ts3server-prep,source=/tmp/box64.deb,target=/tmp/box64.deb \
+    apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
-    wget \
-    lbzip2 \
     libssl3 \
     locales \
+    /tmp/box64.deb \
     && rm -rf /var/lib/apt/lists/*
 
 # Generate locales
@@ -75,21 +81,8 @@ RUN set -eux; \
     useradd -u 9987 -d /var/ts3server -g ts3server ts3server; \
     install -d -o ts3server -g ts3server -m 775 /var/ts3server /var/run/ts3server /opt/ts3server
 
-ARG TEAMSPEAK_VERSION=3.13.9
-ARG TEAMSPEAK_URL=https://files.teamspeak-services.com/releases/server/${TEAMSPEAK_VERSION}/teamspeak3-server_linux_amd64-${TEAMSPEAK_VERSION}.tar.bz2
-
-# Download and extract TeamSpeak
-RUN set -eux; \
-    wget "${TEAMSPEAK_URL}" -O server.tar.bz2; \
-    tar -xf server.tar.bz2 --strip-components=1 -C /opt/ts3server; \
-    rm server.tar.bz2; \
-    chown -R ts3server:ts3server /opt/ts3server
-
-# Install box64 via APT (resolves any dependencies automatically)
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends /tmp/box64.deb && \
-    rm /tmp/box64.deb && \
-    rm -rf /var/lib/apt/lists/*
+# Copy extracted TeamSpeak server from build stage
+COPY --from=ts3server-prep --chown=ts3server:ts3server /tmp/ts3server/ /opt/ts3server/
 
 ENV PATH="${PATH}:/opt/ts3server"
 ENV BOX64_EMULATED_LIBS=libmariadb.so.2:libcrypto.so.3:libzstd.so.1:libssl.so.3
