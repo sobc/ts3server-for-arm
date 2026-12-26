@@ -15,6 +15,7 @@ RUN dpkg --add-architecture amd64 && \
     libmariadb-dev:amd64 \
     libssl-dev:amd64 \
     libzstd-dev:amd64 \
+    ninja-build \
     && rm -rf /var/lib/apt/lists/*
 
 ARG BOX64_VERSION=0.4.4
@@ -24,13 +25,11 @@ RUN set -eux; \
     cd /tmp && \
     git clone --depth=1 --branch v${BOX64_VERSION} https://github.com/ptitSeb/box64.git && \
     cd box64 && \
-    echo "" > postinst && \
-    mkdir build && \
-    cd build && \
-    cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release && \
-    make -j$(nproc) && \
-    cpack && \
-    mv box64-*.deb /tmp/box64.deb
+    # We don't need a postinst script for box64, especially no systemd-binfmt restart
+    : > postinst && \
+    cmake -B build -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -G Ninja && \
+    cmake --build build --target package -- -j$(nproc) && \
+    mv build/box64-*.deb /tmp/box64.deb
 
 # Gather required x86_64 libraries into a single directory (preserving symlinks)
 RUN mkdir -p /tmp/x64-libs && \
